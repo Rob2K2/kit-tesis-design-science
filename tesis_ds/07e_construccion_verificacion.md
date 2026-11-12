@@ -14,6 +14,8 @@ E7e registra lo que se construye, lo que se verifica y lo que cambia. No anticip
 
 Estos hechos se observaron en la máquina de construcción. Erlang/OTP 28.5 se instaló porque RabbitMQ 4.3.6 admite Erlang 27 y 28. Erlang 29 exige RabbitMQ 4.3.7 o posterior, así que no se instaló. El instalador oficial de RabbitMQ 4.3.6 dejó el servicio en ejecución.
 
+El 29 de octubre de 2026, después de cerrada la validación, el tesista instaló Docker Desktop y dejó de usar esa instalación. El servicio de Windows seguía registrado y estaba detenido; el puerto 5672 no respondía y el motor de Docker no estaba en ejecución. El registro de las versiones 0 a 3 no cambia: se obtuvo con el servicio 4.3.6. Una repetición posterior corresponde a un contenedor en el mismo puerto, no a volver a iniciar el servicio.
+
 ## Orden de construcción de V0
 
 1. Crear la solución con tres proyectos de consola —origen, cámara y ejecutor— y una biblioteca compartida de mensajes y estados.

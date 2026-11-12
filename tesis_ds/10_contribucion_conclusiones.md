@@ -14,7 +14,7 @@ La plantilla es la de Wieringa (2014): objetivo, contexto, mecanismo y prescripc
 
 Para conservar una solicitud durante una indisponibilidad temporal del servicio externo, en un origen monolítico que envía un efecto de estado por mensajería asíncrona y puede retener ese efecto en su propio libro, el origen debe aceptarla, grabar la retención y el mensaje en la misma transacción, y no publicarlo mientras la ventana siga cerrada. El rechazo no deja un envío pendiente, de modo que la operación solo continúa si alguien la presenta otra vez. El mensaje grabado sobrevive al intervalo y el despacho, al reabrirse la ventana, no depende de esa segunda presentación.
 
-En el laboratorio, el brazo que acepta y difiere despachó las 30 solicitudes dentro de los 10 segundos posteriores a la reapertura, cada una a partir de la única solicitud insertada por el ejecutor. El brazo que rechaza dejó el saldo en 1 000.00 y no retuvo fondos. La ventana era un indicador local, no un cierre calendario de cinco minutos, y nadie distinto del ejecutor pudo haber repetido la operación.
+En el laboratorio, el brazo que acepta y difiere despachó las 30 solicitudes dentro de los 10 segundos posteriores a la reapertura, cada una a partir de la única solicitud insertada por el ejecutor. El brazo que rechaza dejó el saldo en 1 000.00 y no retuvo fondos. La ventana era un indicador local, no un cierre calendario de quince minutos, y nadie distinto del ejecutor pudo haber repetido la operación.
 
 ### Principio 2. Reservar la identidad y el efecto en la misma transacción
 
@@ -55,6 +55,8 @@ El detalle y la mitigación están en `tesis_ds/08_evaluacion.md`. Aquí queda e
 La validez de constructo está acotada por el laboratorio. I4 no observa a una persona, I2 cuenta filas de efecto y la caída es una salida controlada. Los principios 1, 2 y 4 deben leerse con esas operacionalizaciones. Una cámara real o un operador pueden apartarse de ellas.
 
 La validez interna del principio 2 depende de la espera de 400 ms. Una comprobación más rápida podría no duplicar la fila. El brazo atómico no usa esa espera y dejó una fila en las 30 pasadas.
+
+El sesgo del investigador como constructor y evaluador también condiciona los cinco principios: la misma persona los formuló, los instanció y leyó el contraste. La trazabilidad de versiones y la fijación previa de indicadores (apartado anterior) son la mitigación declarada; no sustituyen una evaluación independiente.
 
 La validez externa no sale de este ejemplar. No hubo un segundo contexto ni una evaluación de campo. Una teoría de diseño con condiciones de contorno para varios contextos independientes excedería la evidencia y el nivel de maestría.
 

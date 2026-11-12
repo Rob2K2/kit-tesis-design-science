@@ -30,7 +30,7 @@ Un rechazo durante la validación inicial no genera retención. Un rechazo final
 
 ### Problema preliminar
 
-La cámara presenta un cambio operativo de aproximadamente cinco minutos durante el cual no recibe transferencias y puede responder con un código de indisponibilidad. El sistema histórico consultaba una franja horaria configurada para evitar envíos durante ese periodo, pero, según el testimonio del tesista, algunas solicitudes atravesaban ese control. El usuario final veía entonces un mensaje de indisponibilidad y debía iniciar nuevamente la operación. Además, la cámara podía devolver más de una vez un mensaje satisfactorio para la misma transferencia, con riesgo de aplicar doble débito o doble crédito.
+La cámara presenta un cambio operativo durante el cual no recibe transferencias y puede responder con un código de indisponibilidad. La configuración conservada del sistema histórico, inspeccionada el 29 de octubre de 2026, define para los días hábiles dos cortes de quince minutos entre franjas habilitadas; la reducción a unos cinco minutos que recuerda el tesista es posterior y no consta en ese extracto. El sistema histórico consultaba esa franja horaria configurada para evitar envíos durante el periodo cerrado, pero, según el testimonio del tesista, algunas solicitudes atravesaban ese control. El usuario final veía entonces un mensaje de indisponibilidad y debía iniciar nuevamente la operación. Además, la cámara podía devolver más de una vez un mensaje satisfactorio para la misma transferencia, con riesgo de aplicar doble débito o doble crédito.
 
 La pérdida de respuesta, la desconexión y el reenvío siguen siendo escenarios secundarios vinculados al resultado incierto. La sobrecarga de transferencias entrantes para acreditación corresponde a otro flujo, otros actores y otras métricas; queda explícitamente fuera del alcance.
 
@@ -51,7 +51,7 @@ Los criterios se definirán antes de construir. Las propiedades inicialmente pro
 - **Integridad transaccional:** no deben producirse dobles débitos ni dobles créditos ante reintentos o mensajes duplicados.
 - **Conservación y trazabilidad:** toda solicitud aceptada debe conservar identidad, historial y resultado observable.
 - **Recuperabilidad:** una operación incierta debe alcanzar un estado terminal o quedar identificada para conciliación después de cesar el fallo.
-- **Continuidad ante indisponibilidad remota:** la cámara realiza un cambio operativo durante el cual puede responder que el servicio no está disponible por aproximadamente cinco minutos. No se intentará demostrar disponibilidad 24/7; se evaluará si la arquitectura reconoce esa respuesta como transitoria, conserva la solicitud y puede procesarla después de la recuperación sin pérdida ni duplicación.
+- **Continuidad ante indisponibilidad remota:** la cámara realiza un cambio operativo durante el cual puede responder que el servicio no está disponible, con una duración de quince minutos según la configuración conservada. No se intentará demostrar disponibilidad 24/7; se evaluará si la arquitectura reconoce esa respuesta como transitoria, conserva la solicitud y puede procesarla después de la recuperación sin pérdida ni duplicación.
 - **Despacho posterior a la reapertura:** cada solicitud pendiente debe iniciar un intento de envío dentro de los 10 segundos posteriores a que el simulador de la cámara vuelva a estar disponible. Este umbral aplica al laboratorio y no implica que la institución receptora concluya sus validaciones en ese tiempo.
 - **Rendimiento temporal:** se distinguirá el tiempo de aceptación local del tiempo hasta el resultado final, porque la comunicación es asíncrona.
 - **Seguridad:** la experiencia histórica empleaba firma digital con certificados sobre mensajes XML para verificar origen e integridad. En una interfaz HTTP con JSON existen mecanismos normalizados equivalentes a nivel de mensaje, como JWS (Jones et al., 2015) y HTTP Message Signatures (Backman et al., 2024). Su selección y evaluación criptográfica quedan fuera del alcance; el laboratorio asumirá canales autenticados y mensajes íntegros.
@@ -70,7 +70,7 @@ En Design Science, el objeto de estudio no es el proceso bancario ni las transfe
 
 ## Campo de acción preliminar
 
-Integraciones asíncronas de transferencias salientes entre bancos u otras instituciones financieras conectadas mediante una cámara, evaluadas en un entorno experimental .NET Core durante 2026. El foco primario comprende respuestas satisfactorias duplicadas y cierres programados de cinco minutos; la pérdida de respuesta y la desconexión se consideran únicamente cuando generan reenvío o resultado incierto.
+Integraciones asíncronas de transferencias salientes entre bancos u otras instituciones financieras conectadas mediante una cámara, evaluadas en un entorno experimental .NET Core durante 2026. El foco primario comprende respuestas satisfactorias duplicadas y cierres programados de quince minutos; la pérdida de respuesta y la desconexión se consideran únicamente cuando generan reenvío o resultado incierto.
 
 ## Restricción de alcance
 
@@ -82,7 +82,7 @@ El tiempo de validación y filtrado dentro de cada institución receptora no est
 
 ### Problema de diseño
 
-En sistemas de origen que envían transferencias a otras instituciones financieras mediante una cámara y un protocolo asíncrono de solicitud, confirmación y resultado posterior, los cierres programados de cinco minutos pueden exponer mensajes de indisponibilidad al usuario y obligarlo a repetir la operación. A su vez, la recepción duplicada de resultados satisfactorios puede aplicar más de una vez el débito o el crédito si el procesamiento local no distingue la identidad de la transferencia. Se requiere un artefacto arquitectónico que acepte y conserve solicitudes durante el cierre, difiera y recupere su envío, y procese una sola vez resultados equivalentes.
+En sistemas de origen que envían transferencias a otras instituciones financieras mediante una cámara y un protocolo asíncrono de solicitud, confirmación y resultado posterior, los cierres programados de quince minutos pueden exponer mensajes de indisponibilidad al usuario y obligarlo a repetir la operación. A su vez, la recepción duplicada de resultados satisfactorios puede aplicar más de una vez el débito o el crédito si el procesamiento local no distingue la identidad de la transferencia. Se requiere un artefacto arquitectónico que acepte y conserve solicitudes durante el cierre, difiera y recupere su envío, y procese una sola vez resultados equivalentes.
 
 ### Problema de investigación
 

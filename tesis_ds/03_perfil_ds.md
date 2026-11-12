@@ -1,167 +1,141 @@
 # E3. Perfil de investigación Design Science
 
-## Título provisional
+*Actualizado el 8 de noviembre de 2026 para que coincida con el IFI final (`entrega_alsie/IFI_ALSIE.md`). La versión anterior, de septiembre de 2026, se conserva en el historial de git; este archivo ya no es una proyección, sino el registro de lo que efectivamente se investigó, construyó y validó.*
 
-**Arquitectura de referencia para integraciones asíncronas confiables con servicios externos: evaluación en transferencias financieras**
+## Título final
 
-El tesista propuso ampliar el alcance a cualquier arquitectura monolítica conectada con otro servicio. Esa generalización se rechazó en su forma amplia porque el experimento no cubrirá integraciones síncronas, operaciones sin efectos persistentes ni la diversidad de fallos de todos los dominios. Se adoptó una abstracción intermedia: integraciones monolíticas que envían solicitudes asíncronas a un sistema externo, reciben confirmación inicial y obtienen posteriormente un resultado susceptible de duplicación. Las transferencias financieras permanecen como caso de evaluación y condición de contorno, no como límite absoluto de los principios.
+**Selección de mecanismos de confiabilidad para integraciones asíncronas de sistemas monolíticos con servicios externos**
 
-El título fue seleccionado por el tesista porque declara la clase de problema y conserva visible el contexto concreto de evaluación.
+El título provisional de septiembre ("Arquitectura de referencia para integraciones asíncronas confiables con servicios externos: evaluación en transferencias financieras") describía un artefacto más amplio que el que terminó construyéndose. A medida que el modelo se precisó en E5-E7, quedó claro que la contribución no era una arquitectura de referencia completa, sino el criterio de **selección** de los mecanismos ya conocidos: no se inventan los mecanismos, se determina cuál corresponde a cada fallo. El título final lo refleja sin mencionar la banca ni el caso de laboratorio, que quedan como campo de acción, no como límite de los principios.
 
 ## Planteamiento del problema
 
-Los sistemas de origen que envían transferencias mediante una cámara operan con interacciones asíncronas: una solicitud obtiene una confirmación inmediata, mientras el resultado final llega posteriormente en otra interacción. En este contexto, un cierre programado de la cámara puede trasladar la indisponibilidad al usuario y obligarlo a repetir la operación; además, una respuesta satisfactoria duplicada puede aplicar más de una vez un efecto financiero si el sistema de origen no reconoce que corresponde a una transferencia ya procesada.
+Los sistemas de origen monolíticos que envían solicitudes a un servicio externo mediante mensajería asíncrona reciben, en algunos casos, una confirmación inicial y obtienen después un resultado que puede repetirse. En ese contexto, un cierre programado del servicio externo puede trasladar la indisponibilidad al usuario y obligarlo a repetir la operación; una respuesta satisfactoria duplicada puede aplicar más de un efecto si el origen no reconoce que corresponde a una transferencia ya procesada; la pérdida de la confirmación inicial deja al origen sin saber si debe reenviar; y una caída del proceso entre la aceptación y la publicación puede perder la solicitud o duplicar su efecto al reiniciar.
 
-El problema de diseño consiste en construir una arquitectura que conserve solicitudes aceptadas durante cierres programados, las despache después de la reapertura sin nueva intervención del usuario y procese una sola vez resultados equivalentes. El problema de investigación —que en el formato institucional se registrará como **problema científico**— no es la ausencia de mecanismos: existen bandejas transaccionales, ejecución durable, reintentos, consulta e idempotencia. La revisión rápida no identificó una evaluación común que determine qué respuesta arquitectónica es necesaria para cada fallo seleccionado, qué garantía produce, qué costo introduce y bajo qué contrato externo conserva su validez.
+El problema de diseño consiste en seleccionar, para cada uno de esos cuatro fallos, el mecanismo de confiabilidad que conserve la solicitud aceptada y evite el efecto repetido. El problema de investigación, registrado en el IFI como problema científico, no es la ausencia de mecanismos: la aceptación durable, la identidad con efecto atómico, la consulta previa, el trabajo pendiente y la conciliación ya existen, documentados por proveedores reales de pagos y mensajería (PayPal, 2026; SIBS, s. f.-a, s. f.-b; RabbitMQ, s. f.-a). La brecha que sostiene la investigación es más estrecha que la formulación inicial: no se identificó una comparación controlada que aísle qué mecanismo y qué garantía corresponden a cada uno de los cuatro fallos de una integración monolítica asíncrona, ni que articule la condición externa en la que esa garantía deja de producirse.
 
 ## Pregunta de investigación
 
-**¿Qué principios permiten seleccionar y combinar persistencia durable, identidad e idempotencia, y consulta o reintento para que sistemas monolíticos integrados con servicios externos mediante mensajería asíncrona conserven solicitudes y eviten efectos duplicados ante cierres temporales, pérdida de confirmación, resultados duplicados y fallos locales?**
+**¿Qué mecanismo de confiabilidad corresponde a cada fallo de una integración asíncrona entre un sistema monolítico y un servicio externo, qué garantía produce en el libro del origen y bajo qué condición externa deja de aplicar?**
 
-Esta es una pregunta prescriptiva de nivel de clase: exige construir y evaluar el artefacto, incorpora utilidad y busca conocimiento reutilizable. En el formato institucional, la brecha que origina esta pregunta se registrará como **problema científico**.
+Es una pregunta prescriptiva de nivel de clase: exige construir y evaluar el artefacto, e incorpora la utilidad de la asignación, no solo la existencia de los mecanismos. Las subpreguntas, alineadas con los cinco objetivos específicos del IFI, son:
 
-Las subpreguntas son:
-
-1. ¿Qué limitaciones presenta una arquitectura básica frente a los cuatro escenarios de fallo seleccionados?
-2. ¿Qué componentes, estados, responsabilidades y contratos debe incluir la arquitectura de referencia para satisfacer los criterios definidos?
-3. ¿Qué revela la evaluación formativa y qué cambios introduce en la segunda versión del artefacto?
-4. ¿En qué medida la versión rediseñada supera la referencia básica respecto a pérdida de solicitudes, duplicación de efectos y recuperación?
-5. ¿Qué principios de diseño y condiciones de contorno pueden extraerse de los resultados?
+1. ¿Cómo se comportaba la conservación de solicitudes y la duplicación de efectos en una integración real, y qué indicadores la caracterizan antes de construir?
+2. ¿Qué fundamentos teóricos de confiabilidad, entrega de mensajes e idempotencia sostienen la selección de mecanismos?
+3. ¿Qué componentes y relaciones esenciales tiene el modelo teórico que asigna un mecanismo a cada fallo?
+4. ¿Cómo se concreta ese modelo en una instancia de laboratorio que permita contrastar las respuestas?
+5. ¿En qué medida esa instancia conserva la solicitud aceptada y deja una sola fila de efecto por transferencia, frente a una respuesta de control?
 
 ## Objeto de estudio
 
-El objeto de estudio es una composición de modelo arquitectónico, principios de diseño e instancia experimental mínima. En Design Science, el objeto no es la transferencia bancaria ni el monolito histórico, sino el artefacto propuesto y evaluado.
+El objeto de estudio es la confiabilidad de las integraciones asíncronas entre un sistema monolítico y un servicio externo que modifica estado. El servicio histórico (diagnóstico) y las transferencias financieras del laboratorio (validación) no son el objeto: son los dos casos empíricos sobre los que se observó y se contrastó esa confiabilidad. El campo de acción, definido en su propio apartado más abajo, es distinto de ambos casos.
 
 ## Objetivos
 
 ### Objetivo general
 
-Diseñar y evaluar una arquitectura de referencia para sistemas monolíticos integrados con servicios externos mediante mensajería asíncrona, con el fin de identificar principios para seleccionar y combinar mecanismos de persistencia, idempotencia y recuperación según el fallo, la garantía requerida y las condiciones del servicio externo.
+Proponer un modelo de selección de mecanismos de confiabilidad que conserve las solicitudes aceptadas y evite efectos repetidos en integraciones asíncronas de sistemas monolíticos con servicios externos, para precisar en qué fallo corresponde cada mecanismo y bajo qué condición externa deja de aplicar, en los equipos de instituciones financieras de Bolivia que mantienen esas integraciones.
 
 ### Objetivos específicos
 
-1. Caracterizar el flujo de integración, la arquitectura básica y los cuatro escenarios de fallo que representan la clase de problema.
-2. Derivar de la base de conocimiento y del diagnóstico los requisitos, criterios de éxito y alternativas de solución antes de construir.
-3. Diseñar e implementar variantes experimentales mínimas en .NET Core que permitan aislar las respuestas arquitectónicas comparadas en cada escenario.
-4. Ejecutar una evaluación formativa, documentar sus hallazgos y rediseñar el artefacto.
-5. Comparar ambas arquitecturas mediante una evaluación sumativa controlada y articular los principios de diseño y sus condiciones de contorno.
+1. Caracterizar el estado de la conservación de solicitudes y de la duplicación de efectos en integraciones asíncronas de transferencias salientes, mediante indicadores definidos antes de la construcción.
+2. Sistematizar los fundamentos teóricos de la confiabilidad, la entrega de mensajes y la idempotencia que sostienen ese campo de acción.
+3. Precisar los componentes y las relaciones esenciales del modelo teórico de la selección de mecanismos.
+4. Elaborar la propuesta que concreta el modelo y responde al problema científico en un laboratorio de transferencias salientes.
+5. Validar esa propuesta en el mismo laboratorio, contrastando si conserva la solicitud aceptada y si se registra un solo efecto por transferencia.
+
+Los cuatro objetivos de septiembre (diseñar variantes, evaluación formativa y rediseño, comparación sumativa) se reorganizaron en estos cinco: el antiguo objetivo de diseñar e implementar variantes se dividió en precisar el modelo (3) y elaborar la propuesta (4), y la evaluación formativa quedó documentada como parte de la construcción (apartado 4.6 del IFI), no como un objetivo propio.
 
 ## Tipología del artefacto
 
-El artefacto es una composición de tres tipos:
+El artefacto es una composición de tres tipos, ya cerrada:
 
-- **Modelo:** estados, componentes, responsabilidades, contratos y relaciones de la arquitectura de referencia.
-- **Instanciación:** implementación mínima en .NET Core de una referencia básica y de la arquitectura propuesta.
-- **Principios de diseño:** conocimiento prescriptivo derivado de la construcción, el rediseño y la comparación experimental.
-
-El modelo contiene el conocimiento representacional; la instanciación permite generar evidencia; los principios constituyen la contribución de nivel de maestría.
+- **Modelo:** cuatro componentes (fallo, mecanismo, garantía, condición externa) y un elemento transversal (identidad estable), con cinco relaciones esenciales y tres relaciones transversales (Capítulo III del IFI).
+- **Instanciación:** implementación en .NET 10 con SQL Server 2022 y RabbitMQ 4.3.6, con seis componentes en el origen (Receiver, Dispatcher, Recoverer, Applier, Ledger, Logger) más la cámara simulada y el ejecutor de pruebas (Capítulo IV, Anexo B).
+- **Principios de diseño:** las cinco relaciones esenciales, formuladas como objetivo-contexto-mecanismo-principio, son la contribución de nivel de maestría; la instanciación es el medio que generó la evidencia, no el aporte.
 
 ## Campo de acción
 
-Integraciones en las que un sistema monolítico envía a un servicio externo una solicitud que modifica estado, recibe una confirmación inicial y obtiene posteriormente un resultado asíncrono que puede repetirse. La evaluación se realizará mediante transferencias financieras salientes simuladas en un laboratorio .NET Core con datos sintéticos durante 2026. La arquitectura lógica será independiente del entorno de despliegue; la única instancia evaluada será local y se añadirá un mapeo ilustrativo, no evaluado, hacia servicios de AWS. Se excluyen integraciones síncronas, operaciones de solo lectura, acreditaciones entrantes, sobrecarga de la red interna y evaluación criptográfica.
+La relación entre cada uno de los cuatro fallos de la integración y el mecanismo que lo cubre, junto con las propiedades que deciden si la solicitud aceptada se conserva y si se registra un solo efecto por transferencia. La evaluación se realizó mediante transferencias financieras salientes simuladas en un laboratorio local (.NET 10, SQL Server, RabbitMQ) con datos sintéticos durante 2026. El mapeo ilustrativo hacia AWS previsto en septiembre no se incorporó al IFI: el Capítulo IV mantiene la instancia local como única evaluada, y la sección 4.8 solo aplica el modelo, de forma ilustrativa y no evaluada, sobre la arquitectura del servicio histórico, con nombres de componentes ficticios. Quedan fuera integraciones síncronas, operaciones de solo lectura, el reintento de un fallo transitorio del intermediario y la evaluación criptográfica.
 
 ## Núcleo de la contribución
 
-El tesista formuló y explicó la siguiente contribución, ajustada solo para retirar calificativos no evaluables y precisar la propiedad de consistencia:
+> El aporte teórico consiste en cinco relaciones esenciales sobre la integración asíncrona entre un sistema monolítico y un servicio externo que modifica estado. Cada una asigna un mecanismo de confiabilidad a un fallo: aceptar y diferir el envío durante un cierre temporal; registrar la identidad y el efecto en una misma transacción frente al resultado repetido; consultar por identidad antes de reenviar cuando la confirmación inicial se pierde; grabar el trabajo pendiente antes de publicar cuando el proceso puede caer; y marcar conciliación cuando no queda un despacho recuperable.
 
-> Esta investigación aportará principios validados para determinar en qué fallos deben utilizarse persistencia durable, identidad e idempotencia, y consulta o reintento, cómo deben combinarse, qué garantía producen y bajo qué condiciones externas resultan aplicables.
+Las relaciones también separan lo que cada mecanismo garantiza de lo que no: una confirmación del intermediario no equivale al procesamiento del servicio externo, y registrar la solicitud no equivale a despacharla. La condición de contorno de septiembre se mantiene: los principios no aplican a integraciones síncronas ni a protocolos sin resultado posterior, y la garantía de la consulta depende de que el servicio externo reconozca la identidad repetida.
 
-El tesista explica «procesar una sola vez» como no ejecutar una segunda operación de negocio ante un resultado ya recibido. Reconoce que los principios no aplican a aplicaciones sin integración externa. La condición de contorno se amplía metodológicamente: tampoco se reclaman para integraciones síncronas, operaciones de solo lectura ni protocolos sin resultado posterior.
+## Modelo de fallos y mecanismos (cerrado)
 
-## Modelo preliminar de fallos
+De los ocho fallos identificados en el modelo preliminar de septiembre, se seleccionaron cuatro, con su nombre y mecanismo definitivos:
 
-La mensajería asíncrona introduce fallos parciales que no aparecen como una caída total del sistema. La literatura sobre sistemas distribuidos, inyección de fallos e idempotencia respalda examinar pérdidas, duplicaciones y fallos entre cambios de estado (Ding et al., 2023; Kleppmann & Riccomini, 2026; Meiklejohn et al., 2021). Para este estudio se distinguen:
+1. Corte programado - Aceptar y diferir. El servicio externo no acepta solicitudes durante un intervalo conocido; el origen acepta la solicitud, graba la retención y el mensaje en la misma transacción, y despacha al reabrir.
+2. Resultado repetido - Identidad y efecto en una transacción. El resultado puede entregarse más de una vez; reservar la identidad y confirmar la fila de efecto en la misma transacción revierte el segundo intento.
+3. Confirmación inicial perdida - Consulta antes de reenviar. El origen espera al menos diez segundos, consulta por identidad y no reenvía si el servicio ya tiene la solicitud.
+4. Caída local, con y sin trabajo pendiente - Trabajo pendiente antes de publicar y Conciliación. Si el trabajo pendiente se confirmó junto con la aceptación, el reinicio retoma el despacho; si no, la solicitud queda marcada en conciliación, sin debitar ni liberar.
 
-- **Cierre remoto explícito:** la cámara informa que no aceptó la solicitud durante una ventana programada.
-- **Confirmación inicial perdida:** la solicitud puede haber sido aceptada, pero el sistema de origen no recibe la confirmación y no sabe si debe reenviar.
-- **Resultado final duplicado:** la cámara entrega más de una vez el mismo resultado, por ejemplo porque la confirmación de recepción se perdió.
-- **Fallo local entre pasos:** el sistema retiene fondos o acepta una solicitud, pero falla antes de registrar durablemente el siguiente paso.
-- **Resultado tardío o fuera de orden:** una respuesta anterior puede llegar después de una transición posterior e intentar sobrescribirla.
-- **Concurrencia sobre la misma identidad:** dos entregas equivalentes pueden procesarse simultáneamente y superar una comprobación no atómica.
-- **Acumulación después de la recuperación:** muchas solicitudes pendientes pueden reanudarse simultáneamente y provocar una tormenta de reintentos.
-- **Mensaje no procesable:** un mensaje válido para el transporte puede incumplir el contrato, tener una versión incompatible o contener datos inválidos.
+Los otros cuatro fallos del modelo preliminar (resultado tardío o fuera de orden, concurrencia extrema sobre la misma identidad, acumulación después de la recuperación, mensaje no procesable) quedaron fuera del alcance evaluado, tal como se previó en septiembre.
 
-Por el plazo, no todos se incorporarán a la evaluación. Se seleccionan cuatro escenarios que comparten el mismo flujo y pueden automatizarse:
+## Fundamentación en la base de conocimiento
 
-1. **Cierre programado:** el servicio externo no acepta solicitudes durante cinco minutos; las solicitudes locales se conservan y se despachan después de la reapertura.
-2. **Resultado final duplicado:** dos o más copias del mismo resultado no deben repetir el efecto de negocio.
-3. **Confirmación inicial perdida:** el servicio externo pudo aceptar la solicitud, pero el origen no recibió la confirmación. El origen conserva la misma identidad, consulta el estado mediante una interfaz específica cuando esté disponible y solo reenvía la misma solicitud si el contrato remoto permite reconocer duplicados.
-4. **Fallo local entre aceptación y despacho durable:** el proceso se interrumpe después de aceptar la solicitud o retener recursos, y debe recuperarla al reiniciarse sin pérdida ni creación de una nueva operación.
-
-El cuarto escenario se utilizará primero en la evaluación formativa para descubrir debilidades y producir un rediseño documentado. Después se repetirá como prueba de regresión junto con los otros tres durante la evaluación sumativa. Esta selección es el límite del alcance; resultado fuera de orden, concurrencia extrema, tormenta de reintentos, mensajes no procesables y fallos criptográficos quedan fuera de la evaluación.
-
-La garantía frente a la pérdida de confirmación tiene una condición de contorno: el sistema externo debe ofrecer consulta por identidad o reconocer la misma identidad en reenvíos. Sin una de esas capacidades, el sistema de origen no puede demostrar por sí solo que el efecto remoto ocurrió una sola vez.
-
-## Fundamentación inicial en la base de conocimiento
-
-La confiabilidad se descompone en propiedades que pueden especificarse y evaluarse mediante el modelo de calidad ISO/IEC 25010:2023. Los problemas de consistencia, mensajería y fallos parciales se fundamentarán en Kleppmann y Riccomini (2026); la idempotencia ante reintentos, en Ding et al. (2023); el comportamiento de patrones de resiliencia, en Mendonça et al. (2020); y la inyección de fallos a nivel de servicio, en Meiklejohn et al. (2021). Estas fuentes deberán modificar decisiones concretas del artefacto; una fuente que no cambie requisitos, componentes, contratos o evaluación no se conservará como fundamento.
+La confiabilidad se descompuso según ISO/IEC 25010:2023, en las subcaracterísticas de tolerancia a fallos y recuperabilidad (International Organization for Standardization, 2023), operacionalizadas por fallo. El fallo parcial y la consistencia se fundamentaron en Kleppmann y Riccomini (2026); la idempotencia ante reintentos, en Ding et al. (2023) y Whitaker et al. (2025); la recuperación de estado durable, en Jia y Witchel (2021); los patrones de resiliencia evaluados y descartados, en Mendonça et al. (2025) y Amiri et al. (2023); la inyección de fallos a nivel de servicio, en Meiklejohn et al. (2021); y la posición frente a dividir el monolito en servicios pequeños, en Talaver y Vakaliuk (2023). Estas fuentes modificaron decisiones concretas del modelo (Capítulo II y III del IFI); ninguna se conservó sin cambiar un requisito, un componente o un criterio de evaluación.
 
 ## Diseño metodológico
 
-La investigación seguirá las seis actividades del DSRM: identificación y motivación; objetivos de solución; diseño y desarrollo; demostración; evaluación; y comunicación (Peffers et al., 2007). Dentro de ese proceso se documentarán los ciclos de ingeniería e investigación de Wieringa (2014), de modo que cada versión registre su pregunta de diseño, evidencia, modificación y aprendizaje.
+La investigación siguió las seis actividades del DSRM (Peffers et al., 2007): identificación y motivación (Capítulo I); objetivos de solución (objetivo general y específicos); diseño y desarrollo (Capítulos III y IV); demostración (4.5, aplicación ilustrativa); evaluación (4.6); y comunicación (este IFI). Los ciclos de ingeniería e investigación de Wieringa (2014) quedaron documentados por versión en el Anexo B.7: la versión 0 (camino sin fallos), la versión 1 (contraste de la caída local, evaluación formativa) y la versión 2 (ajuste de conciliación al arrancar, tras el hallazgo de la formativa).
 
-El punto de entrada es orientado al problema: existe una experiencia práctica previa, pero el artefacto se construirá desde cero y los criterios se fijarán antes de su implementación. No se reutilizarán código ni documentos bancarios.
+## Estrategia de evaluación (ejecutada)
 
-## Estrategia de evaluación
+Siguiendo FEDS (Venable et al., 2016):
 
-La secuencia sigue FEDS (Venable et al., 2016):
+1. Evaluación artificial formativa (versión 1, 18-19 de octubre de 2026): el fallo local entre aceptación y despacho, sobre cinco repeticiones por respuesta, mostró que la publicación directa perdía el despacho en las cinco pasadas y dejaba la solicitud retenida sin ningún estado de cierre.
+2. Rediseño y verificación interna (versión 2, 22 de octubre de 2026): se agregó la conciliación al arrancar para las solicitudes con fondos retenidos, sin trabajo pendiente y sin confirmación del intermediario. La repetición de la formativa sobre este ajuste dejó las cinco pasadas de publicación directa en conciliación y las cinco de trabajo pendiente debitadas.
+3. Evaluación técnica sumativa por descomposición (22 de octubre de 2026, verificada de nuevo el 8 de noviembre de 2026): ocho respuestas, dos por cada uno de los cuatro fallos, por treinta repeticiones, doscientas cuarenta ejecuciones en total. Las ocho respuestas dieron el comportamiento esperado en las treinta repeticiones de cada una, sin ninguna excepción.
 
-1. **Evaluación artificial formativa:** se aplicará el fallo local entre aceptación y despacho durable sobre la primera versión. El resultado deberá producir al menos una decisión de rediseño documentada; si no revela ninguna debilidad, se revisará la capacidad discriminante del escenario.
-2. **Rediseño y verificación interna:** se corregirá el artefacto y se repetirán las pruebas técnicas.
-3. **Evaluación técnica sumativa por descomposición:** en cada escenario se compararán dos respuestas arquitectónicas reales: rechazo frente a aceptación durable; comprobación separada frente a efecto atómico; reenvío inmediato frente a consulta previa; y publicación directa frente a conservación transaccional.
+No se declaró evaluación de campo. La evidencia demuestra comportamiento en condiciones controladas de laboratorio, no utilidad en operación bancaria real.
 
-No se declarará evaluación de campo. La evidencia demostrará comportamiento en condiciones controladas, no utilidad en operación bancaria real.
+## Criterios comprometidos (indicadores I1 a I7, Tabla 3 del IFI)
 
-## Criterios comprometidos
+- I1. Pérdida de solicitudes aceptadas, valor esperado 0.
+- I2. Efectos duplicados, valor esperado 0.
+- I3. Cierre observable de toda operación aceptada, valor esperado 1.
+- I4. Repetición manual durante el corte, valor esperado 0 al aceptar y diferir.
+- I5. Despacho tras la reapertura, valor esperado menor o igual a 10 segundos.
+- I6. Espera antes de consultar, valor esperado 10 segundos.
+- I7. Sobrecarga de la aceptación, valor esperado menor o igual a 0,20 respecto de la publicación directa.
 
-- Cero dobles débitos o créditos ante resultados duplicados.
-- Cero solicitudes aceptadas perdidas.
-- Todas las operaciones en estado terminal o conciliable.
-- Conservación de solicitudes aceptadas durante el cierre sin nueva intervención del usuario.
-- Inicio del intento de envío dentro de los 10 segundos posteriores a la reapertura simulada.
-- Espera de 10 segundos tras la pérdida de la confirmación inicial antes de consultar el estado.
-- Sobrecarga de la aceptación local, sin fallos, menor o igual al 20% respecto de la variante directa.
+Los siete se fijaron el 6 de octubre de 2026, antes de construir, y no se modificaron después de ver los resultados.
 
 ## Tipo de contribución reclamada
 
-La contribución reclamada es de nivel de clase: principios de selección y combinación con condiciones de contorno para integraciones asíncronas estructuralmente similares. Después de E5, la posición provisional en el marco de Gregor y Hevner (2013) es de mejora: los mecanismos son conocidos y la contribución pretendida es evidencia sobre su necesidad, interacción y límites. Si la evaluación solo confirma el comportamiento ya documentado de las herramientas, la contribución deberá reducirse y no podrá presentarse como conocimiento original. No se reclamará una teoría de diseño ni validez universal.
+La contribución es de nivel de clase: cinco relaciones esenciales con sus condiciones de contorno, para integraciones asíncronas estructuralmente similares. En el marco de Gregor y Hevner (2013), la posición es de mejora: los mecanismos ya eran conocidos por la literatura y por los contratos de pago publicados; la evidencia nueva es sobre su asignación, su interacción (las tres relaciones transversales) y sus límites. No se reclama una teoría de diseño con validez universal ni evidencia de más de un contexto independiente.
 
-## Selección y muestra experimental
+## Selección y muestra experimental (cerrada)
 
-No habrá participantes humanos. Las unidades experimentales serán ejecuciones independientes de dos respuestas arquitectónicas por cada uno de los cuatro escenarios. Se planifican 30 repeticiones por alternativa y escenario, para un mínimo de 240 ejecuciones sumativas; cada ejecución reiniciará el estado y conservará registros automáticos. La cantidad definitiva se fijará en E8 antes de observar resultados.
+No hubo participantes humanos. Las unidades experimentales fueron doscientas cuarenta ejecuciones independientes: ocho respuestas, una de control y una del modelo por cada uno de los cuatro fallos, por treinta repeticiones, ejecutadas el 22 de octubre de 2026 y vueltas a verificar el 8 de noviembre de 2026 con el mismo resultado. Cada ejecución reinició el libro, las colas y la cuenta sintética antes de correr.
 
-La aplicación ejemplar utilizará cuentas, saldos, solicitudes y respuestas sintéticas. El simulador externo ofrecerá confirmación inicial, consulta por identidad, resultado posterior y reconocimiento de reenvíos con la misma identidad. Estas capacidades son condiciones de contorno declaradas, no propiedades atribuidas a todas las cámaras.
+La cámara simulada ofreció confirmación inicial, consulta por identidad, resultado posterior y reconocimiento de reenvíos con la misma identidad: condiciones de contorno declaradas, no propiedades atribuidas a todas las cámaras reales.
 
-## Cronograma operativo
+## Cronograma operativo (ejecutado)
 
-- **28–30 de septiembre:** cierre del perfil DS y protocolo inicial de búsqueda.
-- **1–4 de octubre:** marco teórico, estado del arte y confirmación de la brecha.
-- **5–6 de octubre:** diagnóstico, línea base conceptual, indicadores y criterios definitivos.
-- **7–10 de octubre:** el plan original incluía alternativas, requisitos, diseño y primera versión. Se cerraron las tres primeras; la versión no se construyó.
-- **11–12 de octubre:** el plan original ubicaba aquí la evaluación formativa y el rediseño. No se ejecutaron.
-- **13 de octubre:** alternativas, requisitos y diseño quedaron cerrados.
+- Hasta el 6 de octubre de 2026: perfil, marco teórico, diagnóstico (78 727 órdenes), indicadores y criterios de éxito fijados antes de construir.
+- 18 de octubre de 2026: versión 0 construida y verificada (camino sin fallos y reinicio con trabajo pendiente).
+- 18-19 de octubre de 2026: evaluación formativa (versión 1) sobre la caída local; hallazgo documentado.
+- 22 de octubre de 2026: rediseño (versión 2, conciliación al arrancar) y evaluación sumativa de doscientas cuarenta ejecuciones.
+- 28 de octubre de 2026: incorporación de los registros de producción del servicio histórico al diagnóstico.
+- 31 de octubre y 5 de noviembre de 2026: predefensa (Luis Roberto Pérez Rios, Ph.D., y Dra. Aidel), con observaciones.
+- 6 al 8 de noviembre de 2026: correcciones del IFI contra la rúbrica de 44 criterios y contra las observaciones de la predefensa; autoevaluación en 100 sobre 100; reverificación del artefacto, 240 de 240 ejecuciones reproducidas sin cambios.
+- Pendiente, sin fecha fijada: validación del tutor y de la Dra. Aidel sobre esta versión corregida; defensa.
 
-El 18 de octubre de 2026 el tesista retiró el 15 de octubre y el 12 de noviembre como fechas comprometidas. La predefensa queda a inicios de noviembre y la defensa a finales de noviembre, sin día fijado. El tramo pendiente, a partir del 18 de octubre, sigue este orden:
+## Plan de análisis (ejecutado)
 
-- **Resto de octubre:** plan de construcción, instancia inicial, verificación interna, evaluación formativa del fallo local y rediseño.
-- **Inicios de noviembre:** predefensa, sin día fijado. Para esa ventana deben existir el perfil, el diseño y el registro del rediseño formativo.
-- **Entre la predefensa y la defensa:** evaluación sumativa, análisis, principios, amenazas a la validez y redacción.
-- **Finales de noviembre:** defensa, sin día fijado.
+Para cada ejecución se extrajeron: solicitudes aceptadas, identidades procesadas, filas de efecto, estado final, consultas, reenvíos y el tiempo hasta el despacho posterior a la reapertura. Los criterios binarios se informaron como conteos sobre treinta repeticiones; I5 e I7 se resumieron por mediana, sin rango ni percentil 95 porque el registro guardó solo el cumplimiento, un límite declarado en la Tabla 15 y en el Anexo B.8. Ningún criterio se redefinió después de observar los datos.
 
-Cualquier retraso obligará a reducir detalles de implementación, no a añadir escenarios ni a eliminar el rediseño.
+Las amenazas a la validez identificadas en septiembre se sostuvieron y se ampliaron en el IFI (4.6): validez de constructo (el laboratorio no es una cámara real), validez interna (la espera de 400 ms en la comprobación separada), validez externa (cuatro fallos, un caso local, sin validación en la nube ni en producción), validez de la conclusión (sin inferencia estadística), y el sesgo del investigador como constructor y evaluador, mitigado por la automatización de la medición en el ejecutor y la trazabilidad de versiones.
 
-## Plan de análisis
+## Anexo del artefacto (cerrado)
 
-Para cada ejecución se extraerán: solicitudes aceptadas, solicitudes perdidas, identidades procesadas, efectos de negocio aplicados, estado final, consultas, reenvíos y tiempo hasta el despacho posterior a la reapertura. Los criterios binarios se informarán como conteos y proporciones observadas; los tiempos se resumirán mediante mediana, rango y percentil 95 cuando las repeticiones lo permitan.
+El Anexo B del IFI incluye los cuatro proyectos .NET (Transferencias.Compartido, Transferencias.Origen, Transferencias.Camara, Transferencias.Ejecutor), el esquema SQL del libro, las variables de configuración, las versiones y comandos (verificar-v0 a verificar-sumativa) y los límites conocidos. El mapeo hacia AWS previsto en septiembre no se incorporó. No contiene nombres, código ni documentos de la entidad bancaria histórica; la sección 4.8 usa nombres de componentes ficticios para la aplicación ilustrativa sobre esa arquitectura.
 
-La comparación se realizará por escenario entre dos respuestas arquitectónicas plausibles. No se inferirá generalización estadística a sistemas reales. La contribución se derivará trazando cada resultado hacia el mecanismo que lo produjo y formulando principios con objetivo, contexto, mecanismo y condición de contorno. Si un criterio falla en las ejecuciones reservadas, se informará el incumplimiento; no se redefinirá el criterio después de observar los datos.
+## Cierre de E3 (actualizado)
 
-Las amenazas principales previstas son: representación incompleta del constructo de confiabilidad; simplificación artificial del entorno; sesgo del investigador como constructor y evaluador; dependencia del contrato de consulta o deduplicación remota; y número limitado de escenarios. Sus mitigaciones serán trazabilidad, automatización, separación de configuraciones formativas y sumativas, publicación de código y registros, y delimitación explícita de las afirmaciones.
-
-## Anexo previsto del artefacto
-
-El anexo incluirá el modelo de estados, diagramas de componentes y secuencia, contratos de mensajes, decisiones y alternativas descartadas, código de ambas instancias, simulador externo, inyectores de fallos, datos sintéticos, instrucciones de ejecución, resultados brutos y registro de cambios entre versiones. Añadirá un mapeo ilustrativo de componentes hacia AWS, sin afirmar implementación ni validación en la nube. No contendrá nombres, código ni documentos de la entidad bancaria histórica.
-
-## Cierre de E3
-
-El perfil contiene título, ambos problemas, pregunta, objeto, objetivos, tipología, base inicial, método, evaluación, contribución, muestra, cronograma, análisis y anexo previsto. La oración de contribución fue formulada y explicada por el tesista. E3 quedó cerrada y fue actualizada después de E5 para incorporar la brecha corregida, la evaluación por descomposición y la posición provisional de mejora.
+El perfil original (E3, septiembre de 2026) proyectaba una arquitectura de referencia con cuatro objetivos y un mapeo hacia AWS; lo que se construyó y defendió es un modelo de selección de cinco relaciones esenciales, con cinco objetivos y sin el mapeo a la nube. Esta actualización del 8 de noviembre de 2026 alinea el perfil con el IFI final, verificado ese mismo día mediante la reejecución completa del artefacto: doscientas cuarenta de doscientas cuarenta ejecuciones, treinta de treinta por respuesta, sin ninguna excepción.

@@ -8,7 +8,7 @@ Los requisitos fijan qué debe hacer la instancia y en qué condiciones, antes d
 
 | Identificador | Propiedad | Métrica | Fuente | Prioridad |
 |:--|:--|:--|:--|:--|
-| RF-01 | Durante el cierre, aceptar la solicitud, retener los fondos y no despacharla | I4 = 0 y la solicitud tiene registro recuperable | Cierre programado de cinco minutos; I1 e I4 | Alta |
+| RF-01 | Durante el cierre, aceptar la solicitud, retener los fondos y no despacharla | I4 = 0 y la solicitud tiene registro recuperable | Cierre programado de quince minutos; I1 e I4 | Alta |
 | RF-02 | Comunicar aceptación pendiente sin pedir otra acción al usuario | Reenvíos manuales = 0 | Criterio de conservación durante el cierre | Alta |
 | RF-03 | Iniciar el despacho como máximo 10 segundos después de la reapertura | I5 ≤ 10 segundos | E6 | Alta |
 | RF-04 | Un rechazo de validación inicial no retiene fondos | Retenciones de solicitudes rechazadas al inicio = 0 | Regla confirmada del flujo | Alta |

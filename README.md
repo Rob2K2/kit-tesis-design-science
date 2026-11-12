@@ -1,6 +1,6 @@
 # Kit de Tesis con Design Science
 
-Kit de trabajo para tesistas de **Maestría en Ingeniería de Software**. Incluye agentes de IA para [opencode](https://opencode.ai) que acompañan dos momentos distintos del trabajo:
+Kit de trabajo para tesistas de **Maestría en Ingeniería de Software**. Incluye agentes de IA, compatibles con [opencode](https://opencode.ai) y con [Claude Code](https://claude.com/claude-code), que acompañan dos momentos distintos del trabajo:
 
 1. **Construir** la investigación bajo el paradigma de **Design Science** (agente `asesor-tesis-ds`).
 2. **Traducir** ese trabajo al modelo institucional de una universidad (agente `traductor-alsie`, para ALSIE).
@@ -48,21 +48,26 @@ La propuesta no tiene que ser software. El asesor admite como artefacto un méto
 
 ### `traductor-alsie` — traducción al modelo institucional
 
-Se usa **solo cuando la investigación ya está terminada** (todas las etapas E0–E10 cerradas). Toma los productos de `tesis_ds/`, los mapea y los reescribe en la estructura y el lenguaje del **Informe Final de Investigación (IFI) de ALSIE**, aplicando los indicadores de evaluación del nivel de maestría.
+Se usa **solo cuando la investigación ya está terminada** (todas las etapas E0–E10 cerradas). Toma los productos de `tesis_ds/`, los mapea y los reescribe en la estructura y el lenguaje del **Informe Final de Investigación (IFI) de ALSIE**, redactando cada apartado para la rúbrica de maestría de ALSIE (100 puntos) y autoevaluando el resultado con ella. No resume: vuelca el desarrollo completo de cada fase al apartado que le corresponde (solo el Resumen y la Introducción están acotados por la norma).
 
-Salida: el documento final en Markdown, `entrega_alsie/IFI_ALSIE.md`, con todos los apartados del modelo de ALSIE. El agente consulta al tesista cuando le falta información y nunca inventa datos.
+Salida: el documento final en Markdown, `entrega_alsie/IFI_ALSIE.md`, con todos los apartados del modelo de ALSIE. Además produce un **anexo de mapeo** que documenta la equivalencia entre los elementos de Design Science y los del modelo de ALSIE, incluido en el propio IFI y también como archivo de trabajo `entrega_alsie/mapeo_ds_alsie.md`. Al cerrar, ofrece generar el **guion de defensa oral de 20 minutos** (`entrega_alsie/guion_defensa.md`) a partir del documento rector `plantillas/presentacion_defensa_alsie.md`. El agente consulta al tesista cuando le falta información y nunca inventa datos.
 
 ---
 
 ## Requisitos
 
-- [opencode](https://opencode.ai) instalado.
-- Acceso a un modelo de lenguaje configurado en opencode.
+Elige una de las dos plataformas (o usa ambas, si alternas entre ellas):
+
+- [opencode](https://opencode.ai) instalado, **o**
+- [Claude Code](https://claude.com/claude-code) instalado.
+- Acceso a un modelo de lenguaje configurado en la plataforma elegida.
 - `git` (para clonar y actualizar).
 
 ---
 
 ## Instalación
+
+### Con opencode
 
 ```bash
 git clone <URL-DEL-REPOSITORIO> mi-tesis
@@ -72,9 +77,24 @@ opencode
 
 Al abrir opencode dentro de la carpeta, el agente `asesor-tesis-ds` queda seleccionado por defecto (así lo define `opencode.json`). Para la traducción institucional, cambia al agente **traductor-alsie**.
 
-No hay que instalar nada más ni configurar rutas: los agentes y su biblioteca de referencia viajan dentro del repositorio.
-
 Video adicional de ejemplo: [OpenCode+Agente Tutor](https://youtu.be/pBNbl9Z-pD0)
+
+### Con Claude Code
+
+```bash
+git clone <URL-DEL-REPOSITORIO> mi-tesis
+cd mi-tesis
+claude
+```
+
+Claude Code no tiene el concepto de "agente por defecto" de opencode: en su lugar, los dos agentes se instalan como **Skills** del proyecto (`.claude/skills/asesor-tesis-ds/` y `.claude/skills/traductor-alsie/`). Dentro de la sesión de Claude Code:
+
+- Escribe `/asesor-tesis-ds` para empezar o retomar la construcción de la tesis, o simplemente habla de tu tesis, tu problema de diseño, tu marco teórico, etc. — Claude Code reconoce el contexto y carga el skill solo.
+- Escribe `/traductor-alsie` cuando `tesis_ds/` ya tenga las etapas E0–E10 cerradas y quieras generar el IFI institucional.
+
+Ambos skills corren **dentro de la conversación principal** (no como subagentes aislados), así que el acompañamiento socrático de varios turnos funciona igual que en opencode. Los permisos de herramientas (`allowed-tools`/`disallowed-tools` en cada `SKILL.md`) son una aproximación de mejor esfuerzo al `permission: { edit, webfetch, websearch, task }` de opencode: Claude Code los trata como una preaprobación/retiro válidos solo para el turno en curso, no como una restricción persistente. Si quieres impedir de forma permanente que estos skills invoquen subagentes, añade `"Agent"` a `permissions.deny` en `.claude/settings.json` del proyecto.
+
+No hay que instalar nada más ni configurar rutas en ninguna de las dos plataformas: los agentes/skills y su biblioteca de referencia viajan dentro del repositorio.
 
 ---
 
@@ -100,21 +120,27 @@ El kit está pensado para crecer. La estructura separa el paradigma (Design Scie
 instituciones/
 └── alsie/                        Normativa de ALSIE (solo en Markdown)
     ├── guia_ifi_contenido.md      Qué debe contener el IFI, punto a punto
-    ├── indicadores_revision_ifi.md Criterios de evaluación (nivel maestría)
+    ├── rubrica_maestria.md        Rúbrica puntuada de maestría (norma de evaluación vigente)
+    ├── indicadores_revision_ifi.md Indicadores de 2024 (complemento)
     └── README.md
 
-.opencode/agent/
+.opencode/agent/                  Agentes para opencode
 ├── asesor-tesis-ds.md             El asesor de Design Science
 └── traductor-alsie.md             El traductor al modelo de ALSIE
+
+.claude/skills/                   Los mismos agentes, como Skills de Claude Code
+├── asesor-tesis-ds/SKILL.md
+└── traductor-alsie/SKILL.md
 ```
 
 Para agregar otra institución:
 
 1. Crear `instituciones/<institucion>/` y convertir sus documentos normativos a Markdown (con `pandoc`, por ejemplo).
 2. Crear `.opencode/agent/traductor-<institucion>.md`, tomando `traductor-alsie.md` como plantilla y ajustando el mapa de apartados, los indicadores y las salidas.
-3. Actualizar este README.
+3. Crear `.claude/skills/traductor-<institucion>/SKILL.md` con el mismo contenido metodológico que el archivo anterior, adaptado al formato de Skill de Claude Code (frontmatter `name`/`description`/`allowed-tools`/`disallowed-tools`; ver `traductor-alsie/SKILL.md` como plantilla).
+4. Actualizar este README.
 
-En la versión actual, **solo está implementado el traductor para ALSIE**.
+Los dos archivos de cada traductor (uno por plataforma) deben mantenerse en contenido idéntico; solo cambia el envoltorio de frontmatter entre opencode y Claude Code. En la versión actual, **solo está implementado el traductor para ALSIE**, en ambas plataformas.
 
 ---
 
@@ -138,7 +164,7 @@ Markdown con todos los apartados del modelo. Si te falta información, pregúnta
 antes de continuar.
 ```
 
-**Paso 3.** El agente construye el mapa Design Science → ALSIE, detecta vacíos (datos de carátula, hipótesis, aporte teórico, significación práctica, población y muestra) y le pregunta al tesista. Con las respuestas, redacta `entrega_alsie/IFI_ALSIE.md`, `entrega_alsie/mapeo_ds_alsie.md` y `entrega_alsie/autoevaluacion_indicadores.md`.
+**Paso 3.** El agente construye el mapa Design Science → ALSIE (equivalencias terminológicas y mapa apartado por apartado), detecta vacíos (datos de carátula, hipótesis, aporte teórico, significación práctica, población y muestra) y le pregunta al tesista. Con las respuestas, redacta `entrega_alsie/IFI_ALSIE.md` volcando el desarrollo completo de cada fase, e incluye el mapa como **anexo del IFI** referenciado en el cuerpo; también lo entrega como archivo de trabajo `entrega_alsie/mapeo_ds_alsie.md` y genera `entrega_alsie/autoevaluacion_indicadores.md`.
 
 **Paso 4.** El tesista revisa, responde las preguntas abiertas y repite hasta que la autoevaluación no tenga indicadores incumplidos sin justificación. El archivo Markdown es la versión ALSIE del documento; su conversión a otro formato se hace después, a partir de ese archivo.
 
@@ -236,6 +262,15 @@ relaciones esenciales de ALSIE. Dime qué indicadores no se cumplen y qué debo
 corregir.
 ```
 
+**Guion de defensa oral (20 minutos)**
+
+```
+Genera el guion de mi defensa oral de 20 minutos a partir de
+plantillas/presentacion_defensa_alsie.md y de mi IFI en entrega_alsie/IFI_ALSIE.md.
+Escribe el resultado en entrega_alsie/guion_defensa.md, priorizando lo que el
+documento rector marca como irrenunciable.
+```
+
 ---
 
 ## Estructura del repositorio
@@ -265,6 +300,7 @@ corregir.
     ├── ficha_artefacto.md
     ├── ficha_metodo.md
     ├── plan_aplicacion_exemplar.md
+    ├── presentacion_defensa_alsie.md     Documento rector de la defensa oral (20 min)
     └── referencias.md
 ```
 
@@ -282,6 +318,7 @@ Los documentos normativos se guardan **solo en Markdown**. Los `.docx` originale
 - El asesor trabaja el **problema de investigación** y anota su traducción institucional a **"problema científico"**.
 - El asesor hace explícita la resignificación de Design Science: el **objeto de estudio es el artefacto propuesto**; el traductor la revierte al sentido que ALSIE exige.
 - El traductor aplica **solo los indicadores de maestría** de ALSIE y verifica las relaciones esenciales del documento.
+- El traductor **no resume**: vuelca el desarrollo completo de cada fase al apartado correspondiente, y entrega el **mapa de equivalencias Design Science → ALSIE** como anexo del IFI y como archivo de trabajo.
 
 ---
 
